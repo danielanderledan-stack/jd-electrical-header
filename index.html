@@ -571,17 +571,20 @@
       .svc__head { display: block; }
       .svc__lead { margin-top: 14px; }
     }
-    /* touch devices: activate the invert on scroll (no real hover) */
+    /* touch devices (no real hover): only the number lights up, and its
+       amber intensity is driven continuously by --lit (0..1), set per-frame
+       from scroll position — so it fades in/out as the tile passes centre.
+       No transition here: the per-frame --lit updates are the animation. */
     @media (hover: none) {
-      .svc__item.is-active { background: var(--ink); }
-      .svc__item.is-active .svc__num { color: var(--amber); }
-      .svc__item.is-active .svc__name { color: #fff; }
-      .svc__item.is-active .svc__ico { background: var(--amber); color: var(--ink); transform: rotate(-6deg); }
+      .svc__num {
+        transition: none;
+        color: color-mix(in srgb, var(--amber) calc(var(--lit, 0) * 100%), rgba(14, 17, 22, 0.14));
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
       .svc__item, .svc__num, .svc__name, .svc__ico, .svc__cta, .svc__cta-row svg { transition: none; }
-      .svc__item:hover .svc__ico, .svc__item.is-active .svc__ico { transform: none; }
+      .svc__item:hover .svc__ico { transform: none; }
       .svc__eyebrow .svc__dot { animation: none; }
     }
   </style>
@@ -821,19 +824,38 @@
       });
     })();
 
-    /* On touch devices, fire the service-tile invert as each tile scrolls
-       through the centre of the viewport (CSS :hover can't on touch). */
+    /* On touch devices, light each service number amber in proportion to how
+       close its tile is to the viewport centre — a smooth scroll-linked fade
+       in/out. We set a per-tile --lit (0..1) every animation frame; the CSS
+       color-mix turns that into a dim->amber blend. */
     (function () {
-      if (!('IntersectionObserver' in window)) return;
       if (!window.matchMedia || !window.matchMedia('(hover: none)').matches) return;
-      var tiles = document.querySelectorAll('.svc__item:not(.svc__cta)');
+      var tiles = Array.prototype.slice.call(
+        document.querySelectorAll('.svc__item:not(.svc__cta)')
+      );
       if (!tiles.length) return;
-      var io = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-          e.target.classList.toggle('is-active', e.isIntersecting);
-        });
-      }, { rootMargin: '-45% 0px -45% 0px', threshold: 0 });
-      tiles.forEach(function (t) { io.observe(t); });
+
+      var ticking = false;
+      function update() {
+        ticking = false;
+        var vh = window.innerHeight || document.documentElement.clientHeight;
+        var centre = vh / 2;
+        var band = vh * 0.42;            // distance from centre where amber hits 0
+        for (var i = 0; i < tiles.length; i++) {
+          var r = tiles[i].getBoundingClientRect();
+          var tileCentre = r.top + r.height / 2;
+          var t = 1 - Math.abs(tileCentre - centre) / band;
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          t = t * t * (3 - 2 * t);       // smoothstep for a softer peak
+          tiles[i].style.setProperty('--lit', t.toFixed(3));
+        }
+      }
+      function onScroll() {
+        if (!ticking) { ticking = true; requestAnimationFrame(update); }
+      }
+      window.addEventListener('scroll', onScroll, { passive: true });
+      window.addEventListener('resize', onScroll, { passive: true });
+      update();
     })();
   </script>
 </body>
