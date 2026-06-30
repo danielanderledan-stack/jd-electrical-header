@@ -571,9 +571,17 @@
       .svc__head { display: block; }
       .svc__lead { margin-top: 14px; }
     }
+    /* touch devices: activate the invert on scroll (no real hover) */
+    @media (hover: none) {
+      .svc__item.is-active { background: var(--ink); }
+      .svc__item.is-active .svc__num { color: var(--amber); }
+      .svc__item.is-active .svc__name { color: #fff; }
+      .svc__item.is-active .svc__ico { background: var(--amber); color: var(--ink); transform: rotate(-6deg); }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .svc__item, .svc__num, .svc__name, .svc__ico, .svc__cta, .svc__cta-row svg { transition: none; }
-      .svc__item:hover .svc__ico { transform: none; }
+      .svc__item:hover .svc__ico, .svc__item.is-active .svc__ico { transform: none; }
       .svc__eyebrow .svc__dot { animation: none; }
     }
   </style>
@@ -811,6 +819,21 @@
       menu.querySelectorAll('a').forEach(function (a) {
         a.addEventListener('click', function () { setOpen(false); });
       });
+    })();
+
+    /* On touch devices, fire the service-tile invert as each tile scrolls
+       through the centre of the viewport (CSS :hover can't on touch). */
+    (function () {
+      if (!('IntersectionObserver' in window)) return;
+      if (!window.matchMedia || !window.matchMedia('(hover: none)').matches) return;
+      var tiles = document.querySelectorAll('.svc__item:not(.svc__cta)');
+      if (!tiles.length) return;
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          e.target.classList.toggle('is-active', e.isIntersecting);
+        });
+      }, { rootMargin: '-45% 0px -45% 0px', threshold: 0 });
+      tiles.forEach(function (t) { io.observe(t); });
     })();
   </script>
 </body>
